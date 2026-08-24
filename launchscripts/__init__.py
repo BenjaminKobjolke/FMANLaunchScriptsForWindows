@@ -190,7 +190,11 @@ class LaunchScript(DirectoryPaneCommand):
             #show_alert(comm)
             # this should hide the output but it still shows up for a second
             #Output = run(comm,stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            Output = run(comm)
+            # Force a fresh console so the OS "Default terminal application"
+            # setting hosts it (Windows Terminal). Without this flag the child
+            # inherits fman's console, which lands in ConEmu when fman was
+            # started from a ConEmu shell.
+            Output = run(comm, creationflags=subprocess.CREATE_NEW_CONSOLE)
             
         clear_status_message()
 
