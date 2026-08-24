@@ -102,3 +102,8 @@ ENV/
 
 # Mac junk files
 .DS_Store
+
+# Local agent files
+.claude/
+/PLAN_*.md
+tmp/commit_msg.tmp
