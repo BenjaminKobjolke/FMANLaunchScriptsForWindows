@@ -44,7 +44,8 @@ If you didn't select any file your current pane's directory will be send as firs
 
 #### HotKeys Set
 
-None set.
+- `Shift+F9`: `run command`
+- `Ctrl+Shift+F9`: `run command in terminal`
 
 #### Commands
 
@@ -95,15 +96,28 @@ This command will ask for a script name. If a file or directory doesn't exist wi
 This command will list all the npm scripts listed in the current directory's package.json file. It will then run the script the user selects from that list.
 ```
 
-#### `run command line`
-This command will prompt the user for a command line string. That string will be ran and the results display if the `set show output` is set. These command lines can use the following environment variables:
+#### `run command` (Shift+F9)
+Asks for a command line and runs it in the active pane's folder, in the background: fman stays usable while it runs.
 
-There is one special variable you ca use:
-$1 is the selected file
+- The command, its output and its exit code go to the plugin console (`Show console` / `Show console window`).
+- The status bar says `Finished: ...` when it exits with 0, or `Failed (exit code N): ...` otherwise.
+- Earlier commands show up under the input as you type (every typed word must appear, in any order); Up / Down copy one into the field. The history keeps the newest 50 commands, newest first, each only once.
+- Local folders only: in a zip, FTP or other non-local location the status bar says `Run command works on local folders only.` and nothing runs.
 
-Executing `del $1` for example would delete the currenlty selected file.
+Placeholders (every inserted path is wrapped in double quotes):
 
-The commands are sorted and similar command lines are removed to compact the history. Therefore, you can run the same command many times, but it will be in the history only once. Unfortunately, this doesn't preserve the order of command execution.
+| Placeholder | Becomes |
+| --- | --- |
+| `{file}` | the file under the cursor |
+| `{files}` | all selected files, space-separated; the file under the cursor when nothing is selected |
+| `{dir}` | the active pane's folder |
+| `{other}` | the other pane's folder (must be local too) |
+| `$1`, `$2`, ... | the 1st, 2nd, ... selected file (kept for commands from the old `run command line`) |
+
+Without a placeholder the command just runs in the folder. Example: select three files and run `dir {files}`.
+
+#### `run command in terminal` (Ctrl+Shift+F9)
+Same prompt, history and placeholders, but opens a new terminal window (`cmd /k`) in the active folder that runs the command and stays open. Use it for commands that ask for input.
 
 #### Files Created and Used
 
@@ -120,7 +134,7 @@ Here you can find the examples:
 - Launch scripts from the script directory.
 - Edit scripts in the scripts directory.
 - Create new scripts in the scripts directory.
-- Run a command line and save them in a history buffer.
+- Run a command line on the selected files in the background (output in the console) or in a terminal window, with a history of recent commands.
 
 ### Features Still in the Works
 
