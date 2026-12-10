@@ -1,0 +1,6 @@
+# First-party code lives in /launchscripts/ only.
+/examples/
+/tools/
+/tmp/
+/tickets/
+/graphify-out/
