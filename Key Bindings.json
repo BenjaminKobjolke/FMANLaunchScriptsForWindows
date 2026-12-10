@@ -1,2 +1,4 @@
 [
+  { "keys": ["Shift+F9"], "command": "run_command" },
+  { "keys": ["Ctrl+Shift+F9"], "command": "run_command_in_terminal" }
 ]
