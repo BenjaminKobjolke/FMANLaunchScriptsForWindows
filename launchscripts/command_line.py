@@ -1,4 +1,5 @@
-"""Pure helpers for the run-command palette entries; no fman import so tests run outside fman."""
+"""Pure helpers for the run-command palette entries; no fman import \
+so tests run outside fman."""
 import re
 from typing import List, Optional, Sequence
 
@@ -50,7 +51,9 @@ def needs_other_dir(command: str) -> bool:
     return OTHER_PLACEHOLDER in command
 
 
-def add_to_history(history: Sequence[str], command: str, limit: int = HISTORY_LIMIT) -> List[str]:
+def add_to_history(
+    history: Sequence[str], command: str, limit: int = HISTORY_LIMIT
+) -> List[str]:
     rest = [entry for entry in history if entry.strip() and entry != command]
     return ([command] + rest)[:limit]
 

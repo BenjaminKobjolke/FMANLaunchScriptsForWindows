@@ -2,52 +2,26 @@
 # Load the libraries that are used in these commands.
 #
 import subprocess
-import threading
 from core.quicksearch_matchers import contains_chars
-from fman import DirectoryPaneCommand, show_prompt, show_quicksearch, QuicksearchItem, show_status_message, clear_status_message, save_json, load_json, show_alert, show_input, log
-from .command_line import (EXIT_CODE_FAILED_MESSAGE, FINISHED_MESSAGE, LOCAL_ONLY_MESSAGE,
-                           RUNNING_MESSAGE, START_FAILED_MESSAGE, add_to_history,
-                           expand_placeholders, history_matches, is_local, needs_other_dir)
+from fman import (
+    DirectoryPaneCommand,
+    show_quicksearch,
+    QuicksearchItem,
+    show_status_message,
+    clear_status_message,
+    show_alert,
+)
+# Redundant aliases mark explicit re-exports: fman registers commands found here.
+from .run_command import RunCommand as RunCommand
+from .run_command import RunCommandInTerminal as RunCommandInTerminal
+from .script_editing import CreateScript as CreateScript
+from .script_editing import EditScript as EditScript
+from .npm_script import LaunchNpmScript as LaunchNpmScript
+from .script_vars import _GetScriptVars, _SaveScriptVars
 import os
-import json
-import re
 from fman.url import as_human_readable
 from fman.url import as_url
-from subprocess import run, PIPE
-from subprocess import check_output
-
-#
-# Function:       _GetScriptVars
-#
-# Description:    This function gets the variables for this
-#                 plugin.
-#
-def _GetScriptVars():
-    #
-    # Get the scripts directory.
-    #
-    scriptVars = load_json("LaunchScriptWindows.json")
-    if scriptVars is None:
-        scriptVars = dict()
-        scriptVars['show_output'] = True
-        scriptVars['directory'] = os.path.expanduser('~/bin')
-        scriptVars['local_shell'] = os.path.expanduser('~/.bashrc')
-        scriptVars['last_used_script'] = ""
-        #scriptVars['command_line_history'] = ['ls -la']
-        save_json("LaunchScriptWindows.json", scriptVars)
-    elif 'last_used_script' not in scriptVars:
-        scriptVars['last_used_script'] = ""
-        save_json("LaunchScriptWindows.json", scriptVars)
-    return(scriptVars)
-
-#
-# Function:    _SaveScriptVars
-#
-# Description: This function saves a new set of variables
-#              for this plugin.
-#
-def _SaveScriptVars(scriptVars):
-    save_json("LaunchScriptWindows.json", scriptVars)
+from subprocess import run
 
 #
 # Function:    GoToScriptsDir
@@ -122,7 +96,9 @@ class SetTheScriptsDirectory(DirectoryPaneCommand):
     def __call__(self):
         show_status_message('Setting the Scripts Directory')
         selected_files = self.pane.get_selected_files()
-        if len(selected_files) >= 1 or (len(selected_files) == 0 and self.get_chosen_files()):
+        if len(selected_files) >= 1 or (
+            len(selected_files) == 0 and self.get_chosen_files()
+        ):
             if len(selected_files) == 0 and self.get_chosen_files():
                 selected_files.append(self.get_chosen_files()[0])
             dirName = as_human_readable(selected_files[0])
@@ -153,44 +129,44 @@ class LaunchScript(DirectoryPaneCommand):
     #
     def __call__(self):
         show_status_message('Launching a Script...')
-        
+
         # Get the variables for this plugin
         scriptVars = _GetScriptVars()
-        
+
         # Use standard show_quicksearch without additional parameters
         result = show_quicksearch(self._suggest_script)
-        
+
         if result:
             #
             # Launch the script given. Show the output.
             #
             query, script = result
-            
+
             # Check if this is our special "last used script" entry
             if script.startswith("000 - last used script - "):
                 # Extract the actual script name
                 script = script[len("000 - last used script - "):]
-            
+
             # Save the selected script as the last used script
             scriptVars['last_used_script'] = script
             _SaveScriptVars(scriptVars)
 
             #
             # Run the script.
-            #  
+            #
 
-           
+
             comm = [scriptVars['directory'] + "/" + script]
             #files = self.get_chosen_files()
             files = self.pane.get_selected_files()
-            
+
             if len(files) >= 1:
-                for file in files:                    
+                for file in files:
                     comm.append(as_human_readable(file))
             else:
                 currentDir = as_human_readable(self.pane.get_path())
-                comm.append(currentDir)            
-            
+                comm.append(currentDir)
+
             #show_alert(comm)
             # this should hide the output but it still shows up for a second
             #Output = run(comm,stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -198,8 +174,8 @@ class LaunchScript(DirectoryPaneCommand):
             # setting hosts it (Windows Terminal). Without this flag the child
             # inherits fman's console, which lands in ConEmu when fman was
             # started from a ConEmu shell.
-            Output = run(comm, creationflags=subprocess.CREATE_NEW_CONSOLE)
-            
+            run(comm, creationflags=subprocess.CREATE_NEW_CONSOLE)
+
         clear_status_message()
 
     def _suggest_script(self, query):
@@ -209,18 +185,19 @@ class LaunchScript(DirectoryPaneCommand):
         #
         scriptDir = _GetScriptVars()
         scripts = os.listdir(scriptDir['directory'])
-        
+
         # Get the last used script
         last_used_script = scriptDir.get('last_used_script', "")
-        
+
         # Create a special entry for the last used script
         if last_used_script and last_used_script in scripts:
             special_entry = "000 - last used script - " + last_used_script
-            
-            # If there's no query or the query matches our special entry, suggest it first
+
+            # If there's no query or the query matches our special entry, suggest it
+            # first
             if not query or contains_chars(special_entry.lower(), query.lower()):
                 yield QuicksearchItem(special_entry)
-        
+
         #
         # Suggest other scripts to the user
         #
@@ -236,323 +213,3 @@ class LaunchScript(DirectoryPaneCommand):
                     match = False
                 if match:
                     yield QuicksearchItem(scriptName)
-
-#
-# Function:    EditScript
-#
-# Description: This class performs the function of
-#              editing a script from the scripts
-#              directory.
-#
-class EditScript(DirectoryPaneCommand):
-    #
-    # This directory command is for launching
-    # a selected script.
-    #
-    def __call__(self):
-        show_status_message('Editing a Script...')
-        result = show_quicksearch(self._suggest_script)
-        if result:
-            #
-            # Launch the script given. Show the output.
-            #
-            query, script = result
-
-            #
-            # Get the variables for this plugin
-            #
-            scriptVars = _GetScriptVars()
-
-            #
-            # Edit the script file.
-            #
-            if self.pane.is_command_visible('open_with_editor'):
-                self.pane.run_command('open_with_editor',{'url': as_url(scriptVars['directory'] + os.sep + script)})
-            else:
-                show_alert("OpenWithEditor command not found.")
-        clear_status_message()
-
-    def _suggest_script(self, query):
-        scripts = ["No scripts are setup."]
-        #
-        # Get a list of scripts.
-        #
-        scriptDir = _GetScriptVars()
-        scripts = os.listdir(scriptDir['directory'])
-
-        #
-        # Suggested one to the user and let them pick.
-        #
-        for script in scripts:
-            scriptName = script.strip()
-            if scriptName != "":
-                match = False
-                if query:
-                    match = contains_chars(script.lower(), query.lower())
-                else:
-                    match = True
-                if scriptName[0] == '.' or scriptName[0] == 'L' or scriptName[0] == 'R':
-                    match = False
-                if match:
-                    yield QuicksearchItem(scriptName)
-
-#
-# Function:    CreateScript
-#
-# Description: This class performs the function of
-#              creating a script and then editing the newly
-#              created script from the scripts
-#              directory.
-#
-class CreateScript(DirectoryPaneCommand):
-    #
-    # This directory command is for launching
-    # a selected script.
-    #
-    def __call__(self):
-        show_status_message('Creating a Script...')
-        scriptVars = _GetScriptVars()
-        script, flags = show_prompt("New Script Name?")
-        newScript = scriptVars['directory'] + os.sep + script
-        if os.path.isdir(newScript):
-            show_alert("This is a directory.")
-        else:
-            if os.path.isfile(newScript):
-                show_alert("Script already exists.")
-            else:
-                #
-                # Create the script file.
-                #
-                fp = open(newScript,"w+")
-                fp.write("@echo off\n")
-                fp.write("setlocal enabledelayedexpansion\n\n")
-                fp.write("set argCount=0\n")
-                fp.write("for %%x in (%*) do (\n")
-                fp.write("\tset /A argCount+=1\n")
-                fp.write("\tset \"argVec[!argCount!]=%%~x\"\n")
-                fp.write(")\n\n")
-                fp.write("echo Number of arguments to process: %argCount%\n\n")
-                fp.write("for /L %%i in (1,1,%argCount%) do (\n")
-                fp.write("\tREM !argVec[%%i] will either contain all the files or it will be just the directory,\n")
-                fp.write("\tREM if no files were selected\n")
-                fp.write("\techo %%i- \"!argVec[%%i]!\"\n")
-                fp.write(")\n\n")
-                fp.write("pause")
-                fp.close()
-                os.chmod(newScript,0o755)
-
-                #
-                # Edit the script file.
-                #
-                if self.pane.is_command_visible('open_with_editor'):
-                    self.pane.run_command('open_with_editor',{'url': as_url(newScript)})
-        clear_status_message()
-
-#
-# Function:    LaunchNPMScript
-#
-# Description: This class performs the function of
-#              launching an npm script.
-#
-class LaunchNpmScript(DirectoryPaneCommand):
-    #
-    # This directory command is for launching
-    # a selected script.
-    #
-    def __call__(self):
-        show_status_message('Launching a Script...')
-        if os.path.isfile(as_human_readable(self.pane.get_path()) + os.path.sep + 'package.json'):
-            npmPackagePath = as_human_readable(self.pane.get_path()) + os.path.sep + 'package.json'
-            npmPackagePtr = open(npmPackagePath,"r")
-            npmPackage = json.loads(npmPackagePtr.read())
-            npmPackagePtr.close()
-            if 'scripts' in npmPackage:
-                result = show_quicksearch(self._suggest_script)
-                if result:
-                    #
-                    # Launch the script given. Show the output.
-                    #
-                    query, script = result
-
-                    #
-                    # Get the variables for this plugin
-                    #
-                    scriptVars = _GetScriptVars()
-
-                    #
-                    # Run the script.
-                    #
-                    saveDir = os.getcwd()
-                    os.chdir(as_human_readable(self.pane.get_path()) + os.path.sep)
-                    Output = run("source " + scriptVars['local_shell'] + "; npm run " + script,stdout=PIPE,shell=True)
-                    os.chdir(saveDir)
-                    if Output.returncode == 0:
-                        if scriptVars['show_output']:
-                            show_alert(Output.stdout.decode("utf-8"))
-                    else:
-                        show_alert("Command line error.")
-            else:
-                show_alert("No scripts defined.")
-        else:
-            show_alert("Not a NPM project directory.")
-        clear_status_message()
-
-    def _suggest_script(self, query):
-        scripts = []
-        npmPackagePath = as_human_readable(self.pane.get_path()) + os.path.sep + 'package.json'
-        npmPackagePtr = open(npmPackagePath,"r")
-        npmPackage = json.loads(npmPackagePtr.read())
-        npmPackagePtr.close()
-        for scriptName, command in npmPackage["scripts"].items():
-            scripts.append(scriptName)
-
-        #
-        # Suggested one to the user and let them pick.
-        #
-        for script in scripts:
-            if script.strip() != "":
-                scriptName = script
-                match = contains_chars(scriptName.lower(), query.lower())
-                if match or not query:
-                    yield QuicksearchItem(scriptName, highlight=match)
-
-'''
-class LaunchMaskScript(DirectoryPaneCommand):
-    #
-    # This directory command is for launching
-    # a selected script.
-    #
-    def __call__(self):
-        show_status_message('Launching a Mask Script...')
-        if os.path.isfile(as_human_readable(self.pane.get_path()) + os.path.sep + 'package.json'):
-            npmPackagePath = as_human_readable(self.pane.get_path()) + os.path.sep + 'maskfile.md'
-            npmPackagePtr = open(npmPackagePath,"r")
-            npmPackage = json.loads(npmPackagePtr.read())
-            npmPackagePtr.close()
-            result = show_quicksearch(self._suggest_script)
-            if result:
-                #
-                # Launch the script given. Show the output.
-                #
-                query, script = result
-
-                #
-                # Get the variables for this plugin
-                #
-                scriptVars = _GetScriptVars()
-
-                #
-                # Run the script.
-                #
-                saveDir = os.getcwd()
-                os.chdir(as_human_readable(self.pane.get_path()) + os.path.sep)
-                Output = run("source " + scriptVars['local_shell'] + "; mask " + script,stdout=PIPE,shell=True)
-                os.chdir(saveDir)
-                if Output.returncode == 0:
-                    if scriptVars['show_output']:
-                        show_alert(Output.stdout.decode("utf-8"))
-                else:
-                    show_alert("Command line error.")
-        else:
-            show_alert("Not a Mask project directory.")
-        clear_status_message()
-
-    def _suggest_script(self, query):
-        scripts = []
-        maskPackagePath = as_human_readable(self.pane.get_path()) + os.path.sep + 'maskfile.md'
-        maskPackagePtr = open(npmPackagePath,"r")
-        maskScript = npmPackagePtr.read()
-        maskPackagePtr.close()
-        for scriptName, command in scriptNames:
-            scripts.append(scriptName)
-
-        #
-        # Suggested one to the user and let them pick.
-        #
-        for script in scripts:
-            if script.strip() != "":
-                scriptName = script
-                match = contains_chars(scriptName.lower(), query.lower())
-                if match or not query:
-                    yield QuicksearchItem(scriptName, highlight=match)
-
-'''
-
-#
-# Run command / Run command in terminal: ask for a command line (with history),
-# expand the placeholders, then run it in the background or in a new console.
-#
-def _ask_command(title):
-    scriptVars = _GetScriptVars()
-    history = scriptVars.get('command_line_history', [])
-    command = show_input(title, get_completions=lambda text: history_matches(history, text))
-    if command is None or not command.strip():
-        return None
-    scriptVars['command_line_history'] = add_to_history(history, command)
-    _SaveScriptVars(scriptVars)
-    return command
-
-
-def _expand_for_pane(pane, command):
-    if not is_local(pane.get_path()):
-        show_status_message(LOCAL_ONLY_MESSAGE, 5)
-        return None
-    other_dir = None
-    if needs_other_dir(command):
-        others = [p for p in pane.window.get_panes() if p is not pane]
-        if not others or not is_local(others[0].get_path()):
-            show_status_message(LOCAL_ONLY_MESSAGE, 5)
-            return None
-        other_dir = as_human_readable(others[0].get_path())
-    cursor_url = pane.get_file_under_cursor()
-    cursor_file = as_human_readable(cursor_url) if cursor_url else None
-    selected = [as_human_readable(url) for url in pane.get_selected_files()]
-    current_dir = as_human_readable(pane.get_path())
-    expanded = expand_placeholders(command, cursor_file, selected, current_dir, other_dir)
-    return expanded, current_dir
-
-
-def _ask_and_expand(pane, title):
-    command = _ask_command(title)
-    return command and _expand_for_pane(pane, command)
-
-
-def _run_in_background(command, cwd):
-    log('$ ' + command, '  (in ' + cwd + ')')
-    try:
-        result = run(command, shell=True, cwd=cwd, stdout=PIPE, stderr=subprocess.STDOUT,
-                     stdin=subprocess.DEVNULL, encoding='oem', errors='replace',
-                     creationflags=subprocess.CREATE_NO_WINDOW)
-    except OSError as e:
-        log('could not start:', e)
-        show_status_message(START_FAILED_MESSAGE % command, 10)
-        return
-    if result.stdout:
-        log(result.stdout.rstrip('\n'))
-    log('exit code', result.returncode)
-    if result.returncode == 0:
-        show_status_message(FINISHED_MESSAGE % command, 5)
-    else:
-        show_status_message(EXIT_CODE_FAILED_MESSAGE % (result.returncode, command), 10)
-
-
-class RunCommand(DirectoryPaneCommand):
-    def __call__(self):
-        expanded = _ask_and_expand(self.pane, 'Run command (in the background)')
-        if not expanded:
-            return
-        command_line, current_dir = expanded
-        show_status_message(RUNNING_MESSAGE % command_line)
-        threading.Thread(target=_run_in_background, args=(command_line, current_dir),
-                         daemon=True).start()
-
-
-class RunCommandInTerminal(DirectoryPaneCommand):
-    def __call__(self):
-        expanded = _ask_and_expand(self.pane, 'Run command in terminal')
-        if not expanded:
-            return
-        command_line, current_dir = expanded
-        # Same reason as LaunchScript: a fresh console lands in the default terminal app.
-        subprocess.Popen('cmd /k ' + command_line, cwd=current_dir,
-                         creationflags=subprocess.CREATE_NEW_CONSOLE)
