@@ -33,3 +33,15 @@ they are intentionally referenced, not imported.
 # Project notes
 
 This project's code directory is launchscripts/.
+
+## Code Analysis
+
+Use the changed-files analyzer after implementing a feature, finishing a plan, or fixing a bug:
+
+```bash
+powershell -Command "cd 'C:\Users\XIDA\AppData\Roaming\fman\Plugins\User\FMANLaunchScriptsForWindows'; cmd /c '.\tools\analyze_changed_and_new_files.bat'"
+```
+
+It checks new and modified Python files against Git `HEAD`, including untracked files. Fix every reported error and warning, then run it again. Use `tools/analyze_code.bat` for a full project audit, before a release or merge, after shared-code refactors, or when the working tree has no changed Python files.
+
+Analyzer reports are written as per-rule CSV files under `code_analysis_results/`; a missing CSV means that rule found no findings. Copy `tools/analyze_code_config.example.bat` to `tools/analyze_code_config.bat` and set the local analyzer path if the local config is missing.
