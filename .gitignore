@@ -113,4 +113,5 @@ claude-plans/
 PLAN.md
 graphify-out/
 code_analysis_results/
+tools/analyze_code_config.bat
 .reasonix/
