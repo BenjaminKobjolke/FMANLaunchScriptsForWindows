@@ -35,8 +35,12 @@ set "GRAPHIFY=graphify"
 where graphify >nul 2>nul
 if errorlevel 1 (
   if exist "graphify-out\.graphify_python" (
-    set /p GPY=<graphify-out\.graphify_python
+    for /f "usebackq delims=" %%G in ("graphify-out\.graphify_python") do set "GPY=%%G"
     set "GRAPHIFY=!GPY:python.exe=graphify.exe!"
+    if not defined GRAPHIFY (
+      echo ERROR: graphify-out\.graphify_python is empty.
+      popd & endlocal & exit /b 1
+    )
   ) else (
     echo ERROR: graphify not on PATH and no graphify-out\.graphify_python found.
     echo Build the graph once in Claude:  /graphify %CODE_DIR% --directed
@@ -47,6 +51,8 @@ if errorlevel 1 (
 echo === [1/2] live-graph AST refresh (no LLM) : %CODE_DIR% ===
 set "GRAPHIFY_OUT=%CD%\graphify-out"
 "%GRAPHIFY%" update "%CD%\%CODE_DIR%"
+set "RESULT=%ERRORLEVEL%"
+if not "%RESULT%"=="0" goto :command_failed
 echo.
 
 echo === [2/2] smoke test: live root graph ===
@@ -55,18 +61,31 @@ if not exist "graphify-out\graph.json" (
   echo Build it in Claude:  /graphify %CODE_DIR% --directed
   popd & endlocal & exit /b 1
 )
-REM Report directed flag + node count of the LIVE root graph (should be directed:True).
+REM Report directed flag + node count of the LIVE root graph; fail unless directed:True.
+REM Use the interpreter the last build saved, else python from PATH.
+set "GPY2=python"
 if exist "graphify-out\.graphify_python" (
-  set /p GPY2=<graphify-out\.graphify_python
-  "!GPY2!" -c "import json;d=json.load(open('graphify-out/graph.json',encoding='utf-8'));print('directed:',d.get('directed'),'  nodes:',len(d.get('nodes',[])))"
+  for /f "usebackq delims=" %%G in ("graphify-out\.graphify_python") do set "GPY2=%%G"
 )
+"%GPY2%" -c "import json,sys;d=json.load(open('graphify-out/graph.json',encoding='utf-8'));print('directed:',d.get('directed'),'  nodes:',len(d.get('nodes',[])));sys.exit(0 if d.get('directed') is True else 'ERROR: live graph is not directed')"
+set "RESULT=%ERRORLEVEL%"
+if not "%RESULT%"=="0" goto :command_failed
 echo.
 echo --- god nodes (top 5) ---
 "%GRAPHIFY%" god-nodes --top 5
+set "RESULT=%ERRORLEVEL%"
+if not "%RESULT%"=="0" goto :command_failed
 echo.
 echo --- sample query ---
 REM --context call: follow call edges; a question mentioning "modules" otherwise gets import context and may show only one node.
 "%GRAPHIFY%" query "What are the main modules and how do they connect?" --context call
+set "RESULT=%ERRORLEVEL%"
+if not "%RESULT%"=="0" goto :command_failed
 
 popd
-endlocal
+endlocal & exit /b 0
+
+:command_failed
+echo ERROR: graphify command failed with exit code %RESULT%.
+popd
+endlocal & exit /b %RESULT%
