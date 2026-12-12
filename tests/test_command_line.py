@@ -3,9 +3,13 @@ import os
 import sys
 import unittest
 
-# The package __init__ imports fman, so load the fman-free module straight from its folder.
+# The package __init__ imports fman, so load the fman-free module straight
+# from its folder.
 sys.path.insert(
-    0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'launchscripts')
+    0,
+    os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'launchscripts'
+    ),
 )
 
 from command_line import (  # noqa: E402
@@ -17,7 +21,9 @@ from command_line import (  # noqa: E402
 )
 
 
-def expand(command, cursor='C:\\a\\x.txt', selected=None, current='C:\\a', other='D:\\b'):
+def expand(
+    command, cursor='C:\\a\\x.txt', selected=None, current='C:\\a', other='D:\\b'
+):
     return expand_placeholders(command, cursor, selected or [], current, other)
 
 
@@ -57,11 +63,14 @@ class ExpandPlaceholdersTest(unittest.TestCase):
 
     def test_inserted_path_not_expanded_again(self):
         self.assertEqual(
-            expand('x $1 $2', selected=['C:\\a', 'C:\\b\\$1.txt']), 'x "C:\\a" "C:\\b\\$1.txt"'
+            expand('x $1 $2', selected=['C:\\a', 'C:\\b\\$1.txt']),
+            'x "C:\\a" "C:\\b\\$1.txt"',
         )
 
     def test_placeholder_in_file_name_not_expanded_again(self):
-        self.assertEqual(expand('x {file}', cursor='C:\\{dir}.txt'), 'x "C:\\{dir}.txt"')
+        self.assertEqual(
+            expand('x {file}', cursor='C:\\{dir}.txt'), 'x "C:\\{dir}.txt"'
+        )
 
     def test_number_past_selection_left_alone(self):
         self.assertEqual(expand('x $10', selected=['C:\\1']), 'x $10')
@@ -103,7 +112,9 @@ class HistoryMatchesTest(unittest.TestCase):
     HISTORY = ['git status', 'npm run build', 'Git Log']
 
     def test_case_insensitive(self):
-        self.assertEqual(history_matches(self.HISTORY, 'GIT'), ['git status', 'Git Log'])
+        self.assertEqual(
+            history_matches(self.HISTORY, 'GIT'), ['git status', 'Git Log']
+        )
 
     def test_partial_words_any_order(self):
         self.assertEqual(history_matches(self.HISTORY, 'st git'), ['git status'])
